@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Remote Backup</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232f6bff'/%3E%3Cpath d='M9 12.5a7 7 0 0 1 13.4-2.2A5.5 5.5 0 0 1 22 21H10.5a4.5 4.5 0 0 1-1.5-8.5Z' fill='%23fff'/%3E%3Cpath d='M16 14v5m0 0-2.4-2.4M16 19l2.4-2.4' stroke='%232f6bff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+    <script>
+      // Применяем сохранённую тему до первой отрисовки, чтобы не было вспышки.
+      try {
+        var t = localStorage.getItem('rb_theme')
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t
+      } catch (e) {}
+    </script>
+    <script type="module" crossorigin src="/assets/index-Bm6gx5a4.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-B_-ALXNa.css">
+  </head>
+  <body>
+    <div id="app"></div>
+  </body>
+</html>

@@ -1,0 +1,22 @@
+# Зависимости и сборки
+node_modules/
+/dist/
+*.exe
+*.log
+
+# Служебные файлы Freebuff
+.freebuff/
+
+# Данные локального запуска
+/server-data/
+*.db
+*.db-wal
+*.db-shm
+*.rbz
+
+# Среда и редакторы
+.env
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

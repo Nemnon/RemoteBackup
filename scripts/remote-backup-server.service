@@ -1,0 +1,46 @@
+# /etc/systemd/system/remote-backup-server.service
+# Пример unit-файла сервера Remote Backup для Linux.
+#
+# Установка (пример):
+#   useradd --system --home /opt/remote-backup --shell /usr/sbin/nologin remote-backup
+#   install -d /opt/remote-backup/data /etc/remote-backup
+#   install -m 0755 remote-backup-server /opt/remote-backup/
+#   install -m 0644 scripts/remote-backup-server.service /etc/systemd/system/
+#   install -m 0600 scripts/remote-backup-server.env.example /etc/remote-backup/server.env
+#   nano /etc/remote-backup/server.env          # задайте RB_ADMIN_PASSWORD
+#   chown -R remote-backup:remote-backup /opt/remote-backup/data
+#   systemctl daemon-reload
+#   systemctl enable --now remote-backup-server
+#
+# Параметры командной строки передаются в ExecStart (см. ниже). Переменные
+# окружения (RB_ADMIN_PASSWORD, RB_LOG_LEVEL, RB_CLIENTS_DIR) — через
+# EnvironmentFile или Environment=.
+# После изменения unit-файла или env-файла:
+#   systemctl daemon-reload && systemctl restart remote-backup-server
+
+[Unit]
+Description=Remote Backup server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=remote-backup
+Group=remote-backup
+
+# Рабочий каталог и каталог данных рядом с исполняемым файлом
+# (/opt/remote-backup/data: база, archives/, uploads/; сборки клиентов для
+# автообновления — /opt/remote-backup/data/clients).
+WorkingDirectory=/opt/remote-backup
+ExecStart=/opt/remote-backup/remote-backup-server -listen :8080 -agent-listen :9443 -data /opt/remote-backup/data -poll-interval 1s
+
+# RB_ADMIN_PASSWORD (начальный пароль администратора) и
+# RB_LOG_LEVEL (debug, info, warn, error, off; по умолчанию info).
+# Знак «-» означает, что отсутствие файла не является ошибкой.
+EnvironmentFile=-/etc/remote-backup/server.env
+
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

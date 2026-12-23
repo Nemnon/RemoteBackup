@@ -1,0 +1,92 @@
+/*
+ * Nozdor UI — дизайн-токены.
+ *
+ * Значения сняты с интерфейса Nozdor Launcher 3.2.6. Все имена с префиксом
+ * --nz-, чтобы кит можно было подключить в чужой проект без конфликтов.
+ *
+ * Правило: в компонентах нет ни одного hex-цвета — только эти переменные.
+ * Переопределить тему целиком можно, поменяв блок :root ниже.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* ─── Фоны ─────────────────────────────────────────────────────────── */
+  --nz-bg-main: #1B1815;
+  --nz-bg-secondary: #221E1A;
+  --nz-panel: #262019;
+  --nz-panel-hover: #332920;
+  --nz-panel-sunken: #1F1A15;
+  --nz-tile: #2F271D;
+  --nz-tile-hover: #3D3123;
+
+  /* ─── Рамки ────────────────────────────────────────────────────────── */
+  --nz-border: #3D2A18;
+  --nz-border-soft: #3D2A18;
+  --nz-border-hover: #8B541C;
+  --nz-border-active: #9B5A12;
+
+  /* ─── Золото ───────────────────────────────────────────────────────── */
+  --nz-gold: #D58A18;
+  --nz-gold-bright: #FFB000;
+  --nz-gold-dim: #C98A37;
+  --nz-gold-icon-hover: #F1B550;
+
+  /* ─── Текст ────────────────────────────────────────────────────────── */
+  --nz-text-primary: #E8E0D5;
+  --nz-text-secondary: #B8A184;
+  --nz-text-muted: #8A7A66;
+  --nz-text-brand: #D3A248;
+  --nz-text-value: #D9C6A0;
+
+  /* ─── Состояния ────────────────────────────────────────────────────── */
+  --nz-success: #65B94C;
+  --nz-warning: #D89A26;
+  --nz-error: #C84B3F;
+
+  /* ─── Пинг ─────────────────────────────────────────────────────────── */
+  --nz-ping-good: #65B94C;
+  --nz-ping-ok: #D8B026;
+  --nz-ping-mid: #D8801F;
+  --nz-ping-bad: #C84B3F;
+  --nz-ping-offline: #5C5145;
+
+  /* ─── Главная кнопка ───────────────────────────────────────────────── */
+  --nz-play-from: #FFB515;
+  --nz-play-to: #E58A00;
+  --nz-play-from-hover: #FFC53A;
+  --nz-play-to-hover: #F29A00;
+  --nz-play-text: #2A1704;
+
+  /* ─── Скругления ───────────────────────────────────────────────────── */
+  --nz-radius-sm: 4px;
+  --nz-radius: 6px;
+  --nz-radius-lg: 7px;
+
+  /* ─── Тени ─────────────────────────────────────────────────────────── */
+  --nz-shadow-panel: 0 4px 14px rgba(0, 0, 0, .35);
+  --nz-shadow-gold: 0 0 10px rgba(213, 138, 24, .15);
+  --nz-shadow-play: 0 0 18px rgba(229, 138, 0, .20);
+  --nz-shadow-popup: 0 10px 30px rgba(0, 0, 0, .55);
+
+  /* ─── Типографика ──────────────────────────────────────────────────── */
+  --nz-font: 'Inter', 'Roboto', 'Segoe UI', sans-serif;
+  --nz-fs-title: 13px;
+  --nz-fs-body: 13px;
+  --nz-fs-small: 12px;
+  --nz-fs-tiny: 11px;
+  --nz-ls-title: .8px;
+
+  /* ─── Геометрия ────────────────────────────────────────────────────── */
+  --nz-gap: 14px;
+  --nz-pad: 16px;
+
+  /* ─── Анимации ─────────────────────────────────────────────────────── */
+  --nz-t-hover: 150ms ease;
+  --nz-t-popup: 180ms ease;
+
+  /* ─── Готовые градиенты ────────────────────────────────────────────── */
+  --nz-grad-accent: linear-gradient(180deg, var(--nz-play-from), var(--nz-play-to));
+  --nz-grad-accent-hover: linear-gradient(180deg, var(--nz-play-from-hover), var(--nz-play-to-hover));
+  --nz-grad-active: linear-gradient(90deg, rgba(213, 138, 24, .14), rgba(213, 138, 24, .02));
+}
