@@ -4,6 +4,9 @@ node_modules/
 *.exe
 *.log
 
+# Локальные скрипты
+local_*.cmd
+
 # Служебные файлы Freebuff
 .freebuff/
 
