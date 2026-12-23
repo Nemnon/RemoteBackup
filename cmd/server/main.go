@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -20,6 +21,18 @@ func envOr(name, def string) string {
 		return v
 	}
 	return def
+}
+
+func envIntOr(name string, def int) int {
+	v := strings.TrimSpace(os.Getenv(name))
+	if v == "" {
+		return def
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n <= 0 {
+		return def
+	}
+	return n
 }
 
 func fatal(format string, args ...any) {
@@ -36,13 +49,15 @@ func main() {
 		poll        = flag.Duration("poll-interval", time.Second, "интервал между опросами состояния подключённого клиента сервером")
 		uploadConc  = flag.Int("upload-concurrency", 5, "максимальное число одновременных загрузок архивов на сервер (остальные ждут очереди)")
 		clientsDir  = flag.String("clients-dir", os.Getenv("RB_CLIENTS_DIR"), "каталог с актуальными сборками клиентов для автообновления (по умолчанию: <data>/clients)")
+		runHistory  = flag.Int("run-history-limit", envIntOr("RB_RUN_HISTORY_LIMIT", 100), "сколько последних завершённых запусков хранить для каждого задания")
 		logLevel    = flag.String("log-level", envOr("RB_LOG_LEVEL", "info"), "уровень подробности журнала: debug, info, warn, error, off")
 		setPassword = flag.String("set-password", "", "установить (сменить) пароль администратора в базе данных и завершить работу")
+		compact     = flag.Bool("compact", false, "сжать базу данных (VACUUM) и завершить работу; сервер должен быть остановлен")
 		showVersion = flag.Bool("version", false, "вывести версию и завершить работу")
 	)
 	flag.Parse()
 	if *showVersion {
-		fmt.Println("remote-backup-server 3.0.0")
+		fmt.Println("remote-backup-server 3.0.1")
 		return
 	}
 	lvl, err := server.ParseLogLevel(*logLevel)
@@ -60,6 +75,13 @@ func main() {
 		fmt.Println("пароль администратора установлен")
 		return
 	}
+	if *compact {
+		if err := server.CompactStore(*dataDir); err != nil {
+			fatal("сжатие базы данных: %v", err)
+		}
+		fmt.Println("база данных сжата")
+		return
+	}
 	srv, err := server.New(server.Config{
 		WebAddr:           *webAddr,
 		AgentAddr:         *agentAddr,
@@ -68,6 +90,7 @@ func main() {
 		PollInterval:      *poll,
 		UploadConcurrency: *uploadConc,
 		ClientsDir:        *clientsDir,
+		RunHistoryLimit:   *runHistory,
 		Log:               base,
 		LogLevel:          lvl.String(),
 	})

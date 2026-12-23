@@ -114,7 +114,7 @@
           <span class="hint">0 отключает периодическую глубокую проверку (перечитывание и хеширование всех файлов для обнаружения изменений с тем же размером и временем изменения).</span>
         </label>
         <div v-if="isEdit" class="field">
-          <span>Следующий запуск по расписанию</span>
+          <span>Следующий запуск по расписанию&nbsp;</span>
           <span class="soft" style="padding-top: 8px">{{ job.next_run_at ? fmtTime(job.next_run_at) + ' (' + fmtRel(job.next_run_at) + ')' : '—' }}</span>
         </div>
       </div>

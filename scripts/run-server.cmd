@@ -26,6 +26,7 @@ rem    RB_POLL_INTERVAL   интервал опроса клиентов (по �
 rem    RB_UPLOAD_CONCURRENCY  очередь загрузки: сколько архивов сервер принимает
 rem                       одновременно, остальные ждут (по умолчанию 5)
 rem    RB_LOG_LEVEL       уровень подробности журнала: debug, info, warn, error, off (по умолчанию info)
+rem    RB_RUN_HISTORY_LIMIT  сколько последних завершённых запусков хранить для каждого задания (по умолчанию 100)
 rem    RB_ADMIN_PASSWORD  пароль администратора (переопределяет ADMIN_PASSWORD ниже)
 rem    RB_CLIENTS_DIR     каталог сборок клиентов для автообновления (по умолчанию <каталог данных>\clients)
 rem
@@ -64,6 +65,7 @@ if not defined RB_AGENT_LISTEN set "RB_AGENT_LISTEN=:9443"
 if not defined RB_POLL_INTERVAL set "RB_POLL_INTERVAL=1s"
 if not defined RB_UPLOAD_CONCURRENCY set "RB_UPLOAD_CONCURRENCY=5"
 if not defined RB_LOG_LEVEL set "RB_LOG_LEVEL=info"
+if not defined RB_RUN_HISTORY_LIMIT set "RB_RUN_HISTORY_LIMIT=100"
 
 set "DATA_DIR=%RB_DATA_DIR%"
 if not defined RB_CLIENTS_DIR set "RB_CLIENTS_DIR=%DATA_DIR%\clients"
@@ -81,7 +83,7 @@ if exist "%LOG_FILE%" (
   for %%A in ("%LOG_FILE%") do if %%~zA GEQ 10485760 move /Y "%LOG_FILE%" "%LOG_FILE%.1" >nul 2>&1
 )
 
-set "ARGS=-listen %RB_WEB_LISTEN% -agent-listen %RB_AGENT_LISTEN% -data "%DATA_DIR%" -clients-dir "%RB_CLIENTS_DIR%" -poll-interval %RB_POLL_INTERVAL% -upload-concurrency %RB_UPLOAD_CONCURRENCY% -log-level %RB_LOG_LEVEL%"
+set "ARGS=-listen %RB_WEB_LISTEN% -agent-listen %RB_AGENT_LISTEN% -data "%DATA_DIR%" -clients-dir "%RB_CLIENTS_DIR%" -poll-interval %RB_POLL_INTERVAL% -upload-concurrency %RB_UPLOAD_CONCURRENCY% -run-history-limit %RB_RUN_HISTORY_LIMIT% -log-level %RB_LOG_LEVEL%"
 set "LOG_ARGS=%ARGS%"
 if defined ADMIN_PASSWORD (
   set "ARGS=%ARGS% -admin-password "%ADMIN_PASSWORD%""

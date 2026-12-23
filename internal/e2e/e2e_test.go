@@ -207,7 +207,6 @@ type apiArchive struct {
 	RelPath       string `json:"-"`
 	FileCount     int64  `json:"file_count"`
 	Size          int64  `json:"size"`
-	DeletedAt     int64  `json:"deleted_at"`
 	RunID         string `json:"run_id"`
 }
 

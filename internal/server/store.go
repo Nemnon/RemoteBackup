@@ -109,7 +109,6 @@ type Archive struct {
 	FileCount      int64  `json:"file_count"`
 	CreatedAt      int64  `json:"created_at"`
 	PublishedAt    int64  `json:"published_at"`
-	DeletedAt      int64  `json:"deleted_at"`
 	PublishedSeq   int64  `json:"published_seq"`
 }
 
@@ -224,10 +223,9 @@ CREATE TABLE IF NOT EXISTS archives (
   file_count INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
   published_at INTEGER NOT NULL DEFAULT 0,
-  deleted_at INTEGER NOT NULL DEFAULT 0,
   published_seq INTEGER NOT NULL DEFAULT 0
 );
-CREATE INDEX IF NOT EXISTS archives_job_active ON archives(job_id, deleted_at);
+CREATE INDEX IF NOT EXISTS archives_job_seq ON archives(job_id, published_seq);
 CREATE TABLE IF NOT EXISTS uploads (
   id TEXT PRIMARY KEY,
   client_id TEXT NOT NULL,
@@ -278,9 +276,15 @@ CREATE TABLE IF NOT EXISTS dirs (
 CREATE INDEX IF NOT EXISTS dirs_parent ON dirs(client_id, parent_key);
 `
 
+// defaultRunHistoryLimit — сколько последних завершённых запусков хранить для
+// каждого задания по умолчанию.
+const defaultRunHistoryLimit = 100
+
 type Store struct {
 	db   *sql.DB
 	path string
+	// runHistoryLimit — предел числа завершённых запусков на задание.
+	runHistoryLimit int
 }
 
 func OpenStore(dataDir string) (*Store, error) {
@@ -320,7 +324,60 @@ func OpenStore(dataDir string) (*Store, error) {
 			return nil, fmt.Errorf("миграция %s.%s: %w", m.table, m.column, err)
 		}
 	}
-	return &Store{db: db, path: dbPath}, nil
+	if err := migrateDropArchivedDeletedAt(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("миграция archives.deleted_at: %w", err)
+	}
+	return &Store{db: db, path: dbPath, runHistoryLimit: defaultRunHistoryLimit}, nil
+}
+
+// migrateDropArchivedDeletedAt удаляет из старых баз строки архивов,
+// помеченные ротацией, и саму колонку archives.deleted_at.
+func migrateDropArchivedDeletedAt(db *sql.DB) error {
+	has, err := hasColumn(db, "archives", "deleted_at")
+	if err != nil || !has {
+		return err
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DROP INDEX IF EXISTS archives_job_active`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM archives WHERE deleted_at<>0`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`ALTER TABLE archives DROP COLUMN deleted_at`); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func hasColumn(db *sql.DB, table, column string) (bool, error) {
+	rows, err := db.Query(`PRAGMA table_info(` + table + `)`)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			cid     int
+			name    string
+			ctype   string
+			notnull int
+			dflt    sql.NullString
+			pk      int
+		)
+		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err != nil {
+			return false, err
+		}
+		if name == column {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
 }
 
 // ensureColumn добавляет колонку в существующую таблицу, если её ещё нет.
@@ -962,16 +1019,81 @@ func (s *Store) FinishRun(id, status, phase, errMsg string, warnings []string, p
 	_, err := s.db.Exec(`UPDATE runs SET status=?, phase=?, error=?, warnings_json=?, progress_json=?, finished_at=?,
 		started_at=CASE WHEN started_at=0 AND ?!='queued' THEN ? ELSE started_at END WHERE id=?`,
 		status, phase, errMsg, jsonStrSlice(warnings), jsonStr(progress), nowMs(), status, nowMs(), id)
+	if err != nil {
+		return err
+	}
+	return pruneRunsExec(s.db, s.runHistoryLimit)
+}
+
+type sqlExecer interface {
+	Exec(query string, args ...any) (sql.Result, error)
+}
+
+// pruneRunsExec удаляет завершённые запуски сверх limit последних для каждого
+// задания. Незавершённые запуски не удаляются.
+func pruneRunsExec(e sqlExecer, limit int) error {
+	if limit <= 0 {
+		limit = defaultRunHistoryLimit
+	}
+	_, err := e.Exec(`DELETE FROM runs WHERE status IN ('published','failed','empty') AND id IN (
+		SELECT id FROM (
+			SELECT id, ROW_NUMBER() OVER (PARTITION BY job_id ORDER BY created_at DESC, id DESC) AS rn
+			FROM runs WHERE status IN ('published','failed','empty')
+		) WHERE rn > ?
+	)`, limit)
 	return err
+}
+
+// PruneRuns оставляет для каждого задания не более limit последних
+// завершённых запусков.
+func (s *Store) PruneRuns(limit int) error {
+	return pruneRunsExec(s.db, limit)
+}
+
+// Optimize обновляет статистику планировщика SQLite (PRAGMA optimize).
+func (s *Store) Optimize() error {
+	_, err := s.db.Exec(`PRAGMA optimize`)
+	return err
+}
+
+// CompactStore сжимает файл базы данных (VACUUM) и усекает WAL. Сервер
+// при этом должен быть остановлен: VACUUM блокирует базу на всё время работы.
+func CompactStore(dataDir string) error {
+	if dataDir == "" {
+		return errors.New("не указан каталог данных")
+	}
+	abs, err := filepath.Abs(dataDir)
+	if err != nil {
+		return err
+	}
+	dbPath := filepath.Join(abs, "remote-backup.db")
+	if _, err := os.Stat(dbPath); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("база данных не найдена: %s", dbPath)
+		}
+		return err
+	}
+	st, err := OpenStore(abs)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	if _, err := st.db.Exec(`VACUUM`); err != nil {
+		return err
+	}
+	if _, err := st.db.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
+		return err
+	}
+	return st.Optimize()
 }
 
 // ---------- архивы ----------
 
-const archiveCols = `id,client_id,job_id,run_id,type,base_archive_id,file_name,rel_path,size,sha256,manifest_sha256,file_count,created_at,published_at,deleted_at,published_seq`
+const archiveCols = `id,client_id,job_id,run_id,type,base_archive_id,file_name,rel_path,size,sha256,manifest_sha256,file_count,created_at,published_at,published_seq`
 
 func scanArchive(sc interface{ Scan(...any) error }) (*Archive, error) {
 	var a Archive
-	err := sc.Scan(&a.ID, &a.ClientID, &a.JobID, &a.RunID, &a.Type, &a.BaseArchiveID, &a.FileName, &a.RelPath, &a.Size, &a.SHA256, &a.ManifestSHA256, &a.FileCount, &a.CreatedAt, &a.PublishedAt, &a.DeletedAt, &a.PublishedSeq)
+	err := sc.Scan(&a.ID, &a.ClientID, &a.JobID, &a.RunID, &a.Type, &a.BaseArchiveID, &a.FileName, &a.RelPath, &a.Size, &a.SHA256, &a.ManifestSHA256, &a.FileCount, &a.CreatedAt, &a.PublishedAt, &a.PublishedSeq)
 	if err != nil {
 		return nil, err
 	}
@@ -1000,7 +1122,7 @@ func (s *Store) UpdateUploadManifest(id, sha string) error {
 }
 
 func (s *Store) ListActiveArchivesByJob(jobID string) ([]*Archive, error) {
-	rows, err := s.db.Query(`SELECT `+archiveCols+` FROM archives WHERE job_id=? AND deleted_at=0 ORDER BY published_seq`, jobID)
+	rows, err := s.db.Query(`SELECT `+archiveCols+` FROM archives WHERE job_id=? ORDER BY published_seq`, jobID)
 	if err != nil {
 		return nil, err
 	}
@@ -1013,10 +1135,10 @@ type archiveCount struct {
 	Diff int
 }
 
-// ArchiveCountsByJob возвращает количество активных (не удалённых ротацией)
-// архивов каждого типа по заданиям.
+// ArchiveCountsByJob возвращает количество хранимых архивов каждого типа по
+// заданиям.
 func (s *Store) ArchiveCountsByJob() (map[string]archiveCount, error) {
-	rows, err := s.db.Query(`SELECT job_id, type, COUNT(*) FROM archives WHERE deleted_at=0 GROUP BY job_id, type`)
+	rows, err := s.db.Query(`SELECT job_id, type, COUNT(*) FROM archives GROUP BY job_id, type`)
 	if err != nil {
 		return nil, err
 	}
@@ -1041,7 +1163,7 @@ func (s *Store) ArchiveCountsByJob() (map[string]archiveCount, error) {
 }
 
 func (s *Store) ListActiveArchivesByClient(clientID string) ([]*Archive, error) {
-	rows, err := s.db.Query(`SELECT `+archiveCols+` FROM archives WHERE client_id=? AND deleted_at=0 ORDER BY published_at`, clientID)
+	rows, err := s.db.Query(`SELECT `+archiveCols+` FROM archives WHERE client_id=? ORDER BY published_at`, clientID)
 	if err != nil {
 		return nil, err
 	}
@@ -1049,11 +1171,11 @@ func (s *Store) ListActiveArchivesByClient(clientID string) ([]*Archive, error) 
 	return scanArchives(rows)
 }
 
-// TotalActiveArchivesSize возвращает суммарный размер активных (не удалённых
-// ротацией) архивов всех клиентов в байтах.
+// TotalActiveArchivesSize возвращает суммарный размер хранимых архивов всех
+// клиентов в байтах.
 func (s *Store) TotalActiveArchivesSize() (int64, error) {
 	var total int64
-	err := s.db.QueryRow(`SELECT COALESCE(SUM(size),0) FROM archives WHERE deleted_at=0`).Scan(&total)
+	err := s.db.QueryRow(`SELECT COALESCE(SUM(size),0) FROM archives`).Scan(&total)
 	return total, err
 }
 

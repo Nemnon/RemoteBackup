@@ -32,14 +32,19 @@
 (`queued`, `running`, `published`, `failed`, `empty`), `type` (`full`/`diff`),
 `archive_id`, `base_archive_id`, `planned_params_json`, `phase`, `progress_json`, `error`,
 `warnings_json`, `scheduled_for`, `created_at`, `started_at`, `finished_at`,
-`dispatched_at`, `upload_id`, `poll_misses`.
+`dispatched_at`, `upload_id`, `poll_misses`. Для каждого задания хранятся последние
+`-run-history-limit` (по умолчанию 100) завершённых запусков (`published`, `failed`,
+`empty`); более старые удаляются при завершении запуска, публикации архива и при
+запуске сервера. Незавершённые запуски не удаляются.
 
 ### `archives`
 `id` (PK), `client_id`, `job_id`, `run_id`, `type`, `base_archive_id`, `file_name`,
 `rel_path` (относительно `<data>/archives/`, например
 `<client_id>/<job_id>/<YYYYMMDD-HHMMSS>_<archive_id>_<type>.rbz`), `size`, `sha256`,
-`manifest_sha256`, `file_count`, `created_at`, `published_at`, `deleted_at`,
-`published_seq`. Ротация помечает старые группы `deleted_at` и удаляет их строки из `files`.
+`manifest_sha256`, `file_count`, `created_at`, `published_at`, `published_seq`.
+Ротация удаляет старые группы из `archives` и `files`. При открытии старой базы
+миграция удаляет строки с `deleted_at<>0`, индекс `archives_job_active` и саму
+колонку `archives.deleted_at`.
 
 ### `uploads`
 `id` (PK), `client_id`, `run_id`, `archive_id`, `job_id`, `state`
@@ -76,7 +81,10 @@
 
 При запуске сервер восстанавливает прерванные загрузки (`uploads` в состоянии
 `receiving`/`verified`): проверяет наличие `.part`/итогового файла, откатывает
-неподтверждённые байты и доводит публикацию.
+неподтверждённые байты и доводит публикацию. При запуске и закрытии сервера
+выполняется `PRAGMA optimize`. Освободить место в файле базы после ротации можно
+вручную при остановленном сервере: `remote-backup-server.exe -data <data> -compact`
+(`VACUUM` + усечение WAL).
 
 ## 4. Рабочий каталог клиента
 

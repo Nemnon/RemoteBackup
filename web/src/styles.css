@@ -176,6 +176,7 @@ code,
   gap: 18px;
   padding: 0 22px;
   height: 58px;
+  flex: none;
   background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border-soft);

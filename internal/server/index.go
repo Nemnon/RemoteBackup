@@ -98,7 +98,7 @@ func (s *Server) TreeChildren(clientID, parentKey string) ([]TreeNode, error) {
 	rows.Close()
 
 	frows, err := s.store.Query(`SELECT f.path_key, f.path, f.name, COUNT(*) AS versions, MAX(a.published_at) AS latest
-		FROM files f JOIN archives a ON a.id=f.archive_id AND a.deleted_at=0
+		FROM files f JOIN archives a ON a.id=f.archive_id
 		WHERE f.client_id=? AND f.parent_key=?
 		GROUP BY f.path_key ORDER BY f.name_key`, clientID, parentKey)
 	if err != nil {
@@ -167,7 +167,7 @@ func (s *Server) SearchFiles(clientID, query string, limit int) ([]SearchResult,
 	rows, err := s.store.Query(`SELECT f.path_key, f.path, f.name, COUNT(*) AS versions, MAX(a.published_at) AS latest,
 			GROUP_CONCAT(DISTINCT j.name) AS jobs
 		FROM files f
-		JOIN archives a ON a.id=f.archive_id AND a.deleted_at=0
+		JOIN archives a ON a.id=f.archive_id
 		JOIN jobs j ON j.id=f.job_id
 		WHERE f.client_id=? AND (f.name_key LIKE ? ESCAPE '\' OR f.path_key LIKE ? ESCAPE '\')
 		GROUP BY f.path_key
@@ -212,7 +212,7 @@ func (s *Server) FileVersions(clientID, pathKey string) ([]VersionView, string, 
 		FROM files f
 		JOIN archives a ON a.id=f.archive_id
 		JOIN jobs j ON j.id=f.job_id
-		WHERE f.client_id=? AND f.path_key=? AND a.deleted_at=0
+		WHERE f.client_id=? AND f.path_key=?
 		ORDER BY a.published_at DESC, a.published_seq DESC, f.id DESC`, clientID, pathKey)
 	if err != nil {
 		return nil, "", err
@@ -272,7 +272,7 @@ func (s *Server) FolderForRestore(clientID, pathKey string) (*FolderRestoreInfo,
 			SELECT f.id, f.path, f.path_key, f.mtime_ns, f.size, f.sha256,
 				ROW_NUMBER() OVER (PARTITION BY f.path_key ORDER BY a.published_at DESC, a.published_seq DESC, f.id DESC) AS rn
 			FROM files f
-			JOIN archives a ON a.id=f.archive_id AND a.deleted_at=0
+			JOIN archives a ON a.id=f.archive_id
 			WHERE f.client_id=? AND (f.path_key=? OR f.path_key LIKE ? ESCAPE '\')
 		) WHERE rn=1 ORDER BY path_key`, clientID, pathKey, pattern)
 	if err != nil {
@@ -335,7 +335,7 @@ func (s *Server) lookupVersionForDownload(clientID string, versionID int64) (*do
 		FROM files f
 		JOIN archives a ON a.id=f.archive_id AND a.client_id=f.client_id
 		JOIN clients c ON c.id=f.client_id
-		WHERE f.id=? AND f.client_id=? AND a.deleted_at=0`, versionID, clientID).
+		WHERE f.id=? AND f.client_id=?`, versionID, clientID).
 		Scan(&v.VersionID, &v.Path, &v.Size, &v.MtimeNs, &v.SHA256, &v.RelPath, &v.ArchiveID, &v.Type, &v.ClientOS, &v.Offset, &v.Compressed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound

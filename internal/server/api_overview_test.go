@@ -40,21 +40,20 @@ func TestOverviewIsCompactAndJobDetailsAreComplete(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.store.db.Exec(`INSERT INTO archives(id,client_id,job_id,run_id,type,base_archive_id,file_name,rel_path,size,sha256,manifest_sha256,file_count,created_at,published_at,deleted_at,published_seq)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		"a-1", c.ID, jobDone.ID, doneRun.ID, "full", "", "full.rbz", "full.rbz", 12345, "sha", "msha", 7, now-900, now-800, 0, 1); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.store.db.Exec(`INSERT INTO archives(id,client_id,job_id,run_id,type,base_archive_id,file_name,rel_path,size,sha256,manifest_sha256,file_count,created_at,published_at,deleted_at,published_seq)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		"a-2", c.ID, jobDone.ID, doneRun.ID, "diff", "a-1", "diff.rbz", "diff.rbz", 2345, "sha2", "msha2", 3, now-700, now-600, 0, 2); err != nil {
-		t.Fatal(err)
-	}
-	// Удалённый ротацией архив не должен попадать в счётчики задания.
-	if _, err := s.store.db.Exec(`INSERT INTO archives(id,client_id,job_id,run_id,type,base_archive_id,file_name,rel_path,size,sha256,manifest_sha256,file_count,created_at,published_at,deleted_at,published_seq)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		"a-3", c.ID, jobDone.ID, doneRun.ID, "diff", "a-1", "old.rbz", "old.rbz", 100, "sha3", "msha3", 1, now-1700, now-1600, now-500, 0); err != nil {
-		t.Fatal(err)
+	for _, ins := range []struct {
+		id, typ, base, name string
+		size                int64
+		sha, msha           string
+		seq                 int64
+	}{
+		{"a-1", "full", "", "full.rbz", 12345, "sha", "msha", 1},
+		{"a-2", "diff", "a-1", "diff.rbz", 2345, "sha2", "msha2", 2},
+	} {
+		if _, err := s.store.db.Exec(`INSERT INTO archives(id,client_id,job_id,run_id,type,base_archive_id,file_name,rel_path,size,sha256,manifest_sha256,file_count,created_at,published_at,published_seq)
+			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			ins.id, c.ID, jobDone.ID, doneRun.ID, ins.typ, ins.base, ins.name, ins.name, ins.size, ins.sha, ins.msha, 7, now-900, now-800, ins.seq); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	h := s.webHandler()

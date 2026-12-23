@@ -532,7 +532,7 @@ func (s *Server) processStatus(ac *agentConn, st *protocol.StatusResult) {
 	if active == nil {
 		if rs != nil {
 			reason := "failed"
-			if a, err := s.store.GetArchiveByRun(rs.RunID); err == nil && a.DeletedAt == 0 {
+			if _, err := s.store.GetArchiveByRun(rs.RunID); err == nil {
 				reason = "already_published"
 			}
 			s.sendAck(ac, rs.RunID, reason)
@@ -562,7 +562,7 @@ func (s *Server) processStatus(ac *agentConn, st *protocol.StatusResult) {
 	if rs.RunID != active.ID {
 		if isTerminalPhase(rs.Phase) {
 			reason := "failed"
-			if a, err := s.store.GetArchiveByRun(rs.RunID); err == nil && a.DeletedAt == 0 {
+			if _, err := s.store.GetArchiveByRun(rs.RunID); err == nil {
 				reason = "already_published"
 			}
 			s.sendAck(ac, rs.RunID, reason)

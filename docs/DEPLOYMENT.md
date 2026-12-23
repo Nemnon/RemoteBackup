@@ -23,9 +23,11 @@
 | `-admin-password` | `RB_ADMIN_PASSWORD` | сгенерировать | начальный пароль администратора |
 | `-poll-interval` | — | `1s` | интервал опроса подключённых клиентов |
 | `-upload-concurrency` | — | `5` | максимальное число одновременных загрузок архивов на сервер; остальные ждут очереди |
+| `-run-history-limit` | `RB_RUN_HISTORY_LIMIT` | `100` | сколько последних завершённых запусков хранить для каждого задания |
 | `-clients-dir` | `RB_CLIENTS_DIR` | `<data>/clients` | каталог сборок клиентов для автообновления |
 | `-log-level` | `RB_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`, `off` |
 | `-set-password` | — | — | установить/сменить пароль в БД и выйти |
+| `-compact` | — | — | сжать базу данных (`VACUUM`) и выйти; сервер должен быть остановлен |
 | `-version` | — | — | вывести версию и выйти |
 
 Если пароль не задан, сервер создаёт случайный и записывает его в
@@ -35,15 +37,23 @@
 remote-backup-server.exe -data C:\RemoteBackup\Server\data -set-password "НовыйПароль"
 ```
 
+Сжатие базы данных (требует свободного места примерно в размере файла базы; выполняется
+при остановленном сервере):
+
+```cmd
+remote-backup-server.exe -data C:\RemoteBackup\Server\data -compact
+```
+
 ### `run-server.cmd`
 
 Работает из папки рядом с `remote-backup-server.exe` или из `..\dist\server`; создаёт
 `<data>\logs`, ротирует `server.log` > 10 МиБ при запуске, пишет журнал и передаёт
 серверу `-listen`, `-agent-listen`, `-data`, `-clients-dir`, `-poll-interval`,
-`-upload-concurrency`, `-log-level`, `-admin-password`. Пароль задаётся в начале
-скрипта или через `RB_ADMIN_PASSWORD`; пути — через `RB_DATA_DIR`, `RB_WEB_LISTEN`,
-`RB_AGENT_LISTEN`, `RB_POLL_INTERVAL`, `RB_UPLOAD_CONCURRENCY` (очередь загрузки,
-по умолчанию `5`), `RB_LOG_LEVEL`, `RB_CLIENTS_DIR`.
+`-upload-concurrency`, `-run-history-limit`, `-log-level`, `-admin-password`. Пароль
+задаётся в начале скрипта или через `RB_ADMIN_PASSWORD`; пути — через `RB_DATA_DIR`,
+`RB_WEB_LISTEN`, `RB_AGENT_LISTEN`, `RB_POLL_INTERVAL`, `RB_UPLOAD_CONCURRENCY` (очередь
+загрузки, по умолчанию `5`), `RB_RUN_HISTORY_LIMIT` (история запусков, по умолчанию
+`100`), `RB_LOG_LEVEL`, `RB_CLIENTS_DIR`.
 
 ### Служба Windows / планировщик
 

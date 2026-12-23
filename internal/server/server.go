@@ -38,6 +38,9 @@ type Config struct {
 	// UploadConcurrency — максимальное число одновременных загрузок архивов
 	// на сервер от всех клиентов; остальные ждут очереди (по умолчанию 5).
 	UploadConcurrency int
+	// RunHistoryLimit — сколько последних завершённых запусков хранить для
+	// каждого задания (по умолчанию 100).
+	RunHistoryLimit int
 }
 
 type Server struct {
@@ -106,6 +109,9 @@ func New(cfg Config) (*Server, error) {
 	if cfg.UploadConcurrency <= 0 {
 		cfg.UploadConcurrency = defaultUploadConcurrency
 	}
+	if cfg.RunHistoryLimit <= 0 {
+		cfg.RunHistoryLimit = defaultRunHistoryLimit
+	}
 	abs, err := filepath.Abs(cfg.DataDir)
 	if err != nil {
 		return nil, err
@@ -147,7 +153,11 @@ func New(cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	st.runHistoryLimit = cfg.RunHistoryLimit
 	s.store = st
+	if err := st.Optimize(); err != nil {
+		s.log.Warnf("оптимизация базы данных при запуске: %v", err)
+	}
 	if err := s.initAdminPassword(); err != nil {
 		st.Close()
 		return nil, err
@@ -359,6 +369,7 @@ func (s *Server) Close() {
 		cancel()
 		s.wg.Wait()
 		if s.store != nil {
+			_ = s.store.Optimize()
 			_ = s.store.Close()
 		}
 	})
@@ -405,6 +416,10 @@ func (s *Server) broadcast() { s.hub.Broadcast() }
 // ---------- восстановление ----------
 
 func (s *Server) recoverOnStartup() error {
+	// 0. Удаляем лишние завершённые запуски сверх предела истории.
+	if err := s.store.PruneRuns(s.cfg.RunHistoryLimit); err != nil {
+		return err
+	}
 	// 1. Восстанавливаем незавершённые загрузки и завершаем публикации,
 	// проверенные до сбоя.
 	uploads, err := s.store.ListUnfinishedUploads()
@@ -454,7 +469,7 @@ func (s *Server) recoverOnStartup() error {
 
 func (s *Server) sweepOrphans() error {
 	activeArchives := map[string]bool{}
-	rows, err := s.store.Query(`SELECT rel_path FROM archives WHERE deleted_at=0`)
+	rows, err := s.store.Query(`SELECT rel_path FROM archives`)
 	if err != nil {
 		return err
 	}

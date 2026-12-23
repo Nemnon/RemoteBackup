@@ -664,7 +664,7 @@ func (s *Server) publishArchive(uploadID string) error {
 		type arc struct {
 			id, rel, typ, base string
 		}
-		rows, qerr := tx.Query(`SELECT id, rel_path, type, base_archive_id FROM archives WHERE job_id=? AND deleted_at=0 ORDER BY published_seq`, job.ID)
+		rows, qerr := tx.Query(`SELECT id, rel_path, type, base_archive_id FROM archives WHERE job_id=? ORDER BY published_seq`, job.ID)
 		if qerr != nil {
 			return qerr
 		}
@@ -699,10 +699,10 @@ func (s *Server) publishArchive(uploadID string) error {
 					}
 				}
 				for _, a := range group {
-					if _, err := tx.Exec(`UPDATE archives SET deleted_at=? WHERE id=?`, now, a.id); err != nil {
+					if _, err := tx.Exec(`DELETE FROM files WHERE archive_id=?`, a.id); err != nil {
 						return err
 					}
-					if _, err := tx.Exec(`DELETE FROM files WHERE archive_id=?`, a.id); err != nil {
+					if _, err := tx.Exec(`DELETE FROM archives WHERE id=?`, a.id); err != nil {
 						return err
 					}
 					removeRels = append(removeRels, a.rel)
@@ -712,6 +712,11 @@ func (s *Server) publishArchive(uploadID string) error {
 				return err
 			}
 		}
+	}
+	// Ротация истории: у задания остаётся не более RunHistoryLimit последних
+	// завершённых запусков.
+	if err := pruneRunsExec(tx, s.cfg.RunHistoryLimit); err != nil {
+		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("фиксация публикации: %w", err)
@@ -750,8 +755,8 @@ func (s *Server) indexManifestTx(tx *sql.Tx, up *Upload, relSlash, fileName, typ
 	}
 	defer ir.Close()
 
-	if _, err := tx.Exec(`INSERT INTO archives(id,client_id,job_id,run_id,type,base_archive_id,file_name,rel_path,size,sha256,manifest_sha256,file_count,created_at,published_at,deleted_at,published_seq)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,0,?,?,0,?)`,
+	if _, err := tx.Exec(`INSERT INTO archives(id,client_id,job_id,run_id,type,base_archive_id,file_name,rel_path,size,sha256,manifest_sha256,file_count,created_at,published_at,published_seq)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,0,?,?,?)`,
 		up.ArchiveID, up.ClientID, up.JobID, up.RunID, typ, baseID, fileName, relSlash, up.ExpectedSize, up.SHA256, up.ManifestSHA256, now, now, seq); err != nil {
 		return 0, err
 	}

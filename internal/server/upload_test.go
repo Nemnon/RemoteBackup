@@ -865,20 +865,19 @@ func TestRotationRemovesWholeGroupOnlyAndKeepsIndexConsistent(t *testing.T) {
 	if ids[f1.ID] || ids[d1.ID] || ids[d2.ID] {
 		t.Fatalf("старая группа всё ещё активна: %+v", acts)
 	}
-	// Удалённые строки помечены deleted_at, их строки индекса удалены.
-	for _, id := range []string{f1.ID, d1.ID, d2.ID} {
-		a, _ := s.store.GetArchive(id)
-		if a.DeletedAt == 0 {
-			t.Fatalf("архив %s не помечен удалённым", id)
+	// Строки удалённых архивов и их строки индекса удалены из базы, файлы — с диска.
+	for _, a := range []*Archive{f1, d1, d2} {
+		if _, err := s.store.GetArchive(a.ID); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("строка архива %s осталась в базе: %v", a.ID, err)
 		}
 		var n int
-		_ = s.store.QueryRow(`SELECT COUNT(*) FROM files WHERE archive_id=?`, id).Scan(&n)
+		_ = s.store.QueryRow(`SELECT COUNT(*) FROM files WHERE archive_id=?`, a.ID).Scan(&n)
 		if n != 0 {
-			t.Fatalf("файлы удалённого архива %s остались: %d", id, n)
+			t.Fatalf("файлы удалённого архива %s остались: %d", a.ID, n)
 		}
 		p := filepath.Join(s.archivesDir, filepath.FromSlash(a.RelPath))
 		if _, err := os.Stat(p); !os.IsNotExist(err) {
-			t.Fatalf("файл удалённого архива %s остался на диске", id)
+			t.Fatalf("файл удалённого архива %s остался на диске", a.ID)
 		}
 	}
 	// Оставшиеся файлы: a.txt (F2,F3), c.txt (F2,F3), d.txt (только D3).
