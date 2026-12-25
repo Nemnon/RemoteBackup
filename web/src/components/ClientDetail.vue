@@ -262,9 +262,19 @@
     <!-- история запусков -->
     <div class="history-section">
       <div class="section-title">
-        <h3>История запусков</h3>
+        <button
+          class="job-toggle"
+          type="button"
+          :aria-expanded="historyOpen"
+          :title="historyOpen ? 'Свернуть историю запусков' : 'Развернуть историю запусков'"
+          @click="historyOpen = !historyOpen"
+        >
+          {{ historyOpen ? '▾' : '▸' }}
+        </button>
+        <h3 style="cursor: pointer; user-select: none" @click="historyOpen = !historyOpen">История запусков</h3>
         <span class="count">{{ runs.length }}</span>
       </div>
+      <template v-if="historyOpen">
       <div v-if="!runs.length" class="form-hint">Запусков ещё не было.</div>
       <div v-else class="runs-scroll">
         <table class="runs-table">
@@ -320,6 +330,7 @@
           Показать ещё (осталось {{ runs.length - runLimit }})
         </button>
       </div>
+      </template>
     </div>
 
     <JobEditor
@@ -384,6 +395,8 @@ const runLimit = ref(30)
 const visibleRuns = computed(() => props.runs.slice(0, runLimit.value))
 // Свёрнутые/развёрнутые задания: по умолчанию все свёрнуты.
 const expandedJobs = ref({})
+// История запусков по умолчанию свёрнута.
+const historyOpen = ref(false)
 // Карточка задания (архивы и активный запуск) загружается только для
 // развёрнутых заданий через GET /api/jobs/{id}.
 const jobDetails = ref({})
@@ -465,6 +478,7 @@ watch(
   () => {
     runLimit.value = 30
     expandedJobs.value = {}
+    historyOpen.value = false
     jobDetails.value = {}
     detailSeq = {}
   },
